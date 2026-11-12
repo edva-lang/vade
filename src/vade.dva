@@ -145,9 +145,9 @@
 
    build_sys_monitor: String, String, String, String => SysMonitor
    build_sys_monitor = dir_path, cached_host, cached_os, cached_cpu =>
-      fstat = fs::get_fs_stats(dir_path)
-      mem = sysinfo::get_mem_info!
-      load = sysinfo::get_loadavg_info!
+      (_, _, disk_pct, disk_free_gb) = fs::get_fs_stats(dir_path)
+      (mem_pct, mem_used, mem_tot) = sysinfo::get_mem_info!
+      (load_str, load_high, load_cpus) = sysinfo::get_loadavg_info!
       ip = sysinfo::get_local_ip!
       iface = sysinfo::get_default_iface!
       host = ?cached_host > 0 | cached_host | sysinfo::get_hostname!
@@ -157,14 +157,14 @@
       net_str = ?host > 0 | "${target}  •  ${host}" | target
       uptime = sysinfo::get_uptime_str!
       SysMonitor(
-         fstat.2,
-         fstat.3,
-         mem.0,
-         mem.1,
-         mem.2,
-         load.0,
-         load.1,
-         load.2,
+         disk_pct,
+         disk_free_gb,
+         mem_pct,
+         mem_used,
+         mem_tot,
+         load_str,
+         load_high,
+         load_cpus,
          net_str,
          uptime,
          host,
@@ -305,9 +305,9 @@
       watch_rm_os(WatchPlat, st.watch_fd, st.watch_wd)
       st.watch_wd = watch_add_os(WatchPlat, st.watch_fd, real_p)
       drain_watch_fd(st.watch_fd)
-      fstat = fs::get_fs_stats(real_p)
-      st.sys_mon.disk_pct = fstat.2
-      st.sys_mon.disk_free_gb = fstat.3
+      (_, _, disk_pct, disk_free_gb) = fs::get_fs_stats(real_p)
+      st.sys_mon.disk_pct = disk_pct
+      st.sys_mon.disk_free_gb = disk_free_gb
       st.entries = fs::Entry{}
       st.filter_str = ""
       st.selected = 0
@@ -421,10 +421,8 @@
       drain_watch_fd(st.watch_fd)
       st.filter_str != ""
          |
-            filtered = fs::Entry{}
-            all_entries @ ent =>
-               match_substring_ci(ent.name, st.filter_str) |
-                  filtered += ent
+            filtered = all_entries @> ent =>
+               match_substring_ci(ent.name, st.filter_str) | <+ ent +>
             st.entries = filtered
          |
             st.entries = all_entries

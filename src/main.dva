@@ -62,9 +62,7 @@ run = !=>
          vade::draw(t, st)
 
       lay = vade::compute_layout(t.rows, t.cols)
-      visible_h = lay.list_h
-      split_r = lay.split_r
-      split_c = lay.split_c
+      (_, _, _, _, split_r, split_c, visible_h, _, _, _) = lay
 
       ev.kind
          [EV_KEY]
@@ -101,14 +99,12 @@ run = !=>
                                  n_c = ?st.cart
                                  n_c > 0
                                     |
-                                       err_cnt' = 0
-                                       st.cart @ item =>
-                                          ok = fs::remove_all(item.path)
-                                          !ok | err_cnt' = err_cnt' + 1
+                                       err_cnt = (0, st.cart) @> cnt, item =>
+                                          !fs::remove_all(item.path) | <+ cnt + 1 +>
                                        st.cart = vade::CartItem{}
-                                       err_cnt' == 0
+                                       err_cnt == 0
                                           | st.status_msg = "Deleted " + str::from_int(n_c) + " staged item(s)."
-                                          | st.status_msg = "Failed to delete " + str::from_int(err_cnt') + " item(s)."
+                                          | st.status_msg = "Failed to delete " + str::from_int(err_cnt) + " item(s)."
                                     |
                                        ?st.entries > 0 |
                                           del_ent = st.entries(st.selected)!!
