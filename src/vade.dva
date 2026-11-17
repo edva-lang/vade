@@ -13,7 +13,7 @@
 #use ./preview
 #use ./sysinfo
 
-#foreign "c"
+#foreign("c")
    c_inotify_init1 = inotify_init1: (flags: Int) => Int
    c_inotify_add_watch = inotify_add_watch: (fd: Int, pathname: String, mask: u32) => Int
    c_inotify_rm_watch = inotify_rm_watch: (fd: Int, wd: Int) => Int
@@ -21,25 +21,25 @@
 #private
    #type WatchPlatPosix (posix: Int, tag: Int)
    #type WatchPlatLinux (linux: Int, tag: Int)
-   #type WatchPlat #! (os ["darwin", "freebsd", "openbsd", "netbsd", "wasm", "wasi"] WatchPlatPosix | WatchPlatLinux)
+   #type WatchPlat #os ["darwin", "freebsd", "openbsd", "netbsd", "wasm", "wasi"] WatchPlatPosix | WatchPlatLinux
 
    // IN_NONBLOCK (0x800) | IN_CLOEXEC (0x80000) = 526336
-   watch_init_os: #! OS: Type, Int => Int
-   watch_init_os = #! OS, flags =>
+   watch_init_os: #param OS: Type, Int => Int
+   watch_init_os = #param OS, flags =>
       OS
          [WatchPlatLinux] c_inotify_init1(flags)
          | -1
 
    // Watch mask: IN_MODIFY(2) | IN_ATTRIB(4) | IN_CLOSE_WRITE(8) | IN_MOVED_FROM(64)
    //           | IN_MOVED_TO(128) | IN_CREATE(256) | IN_DELETE(512) | IN_DELETE_SELF(1024) | IN_MOVE_SELF(2048) = 4046
-   watch_add_os: #! OS: Type, Int, String => Int
-   watch_add_os = #! OS, fd, dir_path =>
+   watch_add_os: #param OS: Type, Int, String => Int
+   watch_add_os = #param OS, fd, dir_path =>
       OS
          [WatchPlatLinux] (fd < 0 | -1 | c_inotify_add_watch(fd, dir_path, 4046u32))
          | -1
 
-   watch_rm_os: #! OS: Type, Int, Int => Int
-   watch_rm_os = #! OS, fd, wd =>
+   watch_rm_os: #param OS: Type, Int, Int => Int
+   watch_rm_os = #param OS, fd, wd =>
       OS
          [WatchPlatLinux] ((fd !< 0 && wd !< 0) | c_inotify_rm_watch(fd, wd) | 0)
          | 0

@@ -5,7 +5,7 @@
 #use sys
 #use net
 
-#foreign "c"
+#foreign("c")
    clock_gettime: (clk_id: Int, tp: Addr) => Int
    gethostname: (name: Addr, len: Int) => Int
    getloadavg: (loadavg: Addr, nelem: Int) => Int
@@ -14,7 +14,7 @@
 
 #public
 
-#type Timespec #packed (
+#type(packed) Timespec (
    sec: i64,
    nsec: i64
 )
@@ -219,7 +219,7 @@ get_uname_info = !=>
 now_ms: () => Int
 now_ms = !=>
    ts = Timespec(0i64, 0i64)
-   clk_id = #! (os ["darwin"] 6 | 1)
+   clk_id = #os ["darwin"] 6 | 1
    rc = clock_gettime(clk_id, &ts)
    rc [0] (Int(ts.sec) * 1000 + Int(ts.nsec) / 1000000) | 0
 

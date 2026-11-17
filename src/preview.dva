@@ -3,7 +3,7 @@
 #use ascii
 #use fs
 
-#foreign "c"
+#foreign("c")
    popen: (cmd: String, mode: String) => Addr
    pclose: (stream: Addr) => Int
    fread: (buf: Addr, size: Int, nmemb: Int, stream: Addr) => Int
