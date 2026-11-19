@@ -267,8 +267,8 @@
       home = fs::resolve_path(fs::get_home!)
       dir == home | --|
       found' = <->
-      ?st.history @ i =>
-         st.history(i)!! == dir |
+      st.history @ el_ =>
+         el_ == dir |
             found' = <+>
             -->
       found' | --|
@@ -317,8 +317,8 @@
       push_history(st, old_p)
       reload_dir(st)
       child_name != "" |
-         ?st.entries @ i =>
-            st.entries(i)!!.name == child_name |
+         st.entries @ el_, i =>
+            el_.name == child_name |
                st.selected = i
                -->
 
