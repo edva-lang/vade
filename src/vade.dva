@@ -1,6 +1,7 @@
 // vade/src/vade.dva — Core TUI state, 4-pane cross layout, and component renderers
 
 #use libc
+#use mem
 #use path
 #use str
 #use ascii
@@ -967,13 +968,12 @@
          --|
 
       buf = {16384}
-      bytes_read = libc::read(fd, &buf, 16384)
+      bytes_read = mem::write_tail(buf, 16384, (dst, avail => libc::read(fd, dst, avail)))
       libc::close(fd)
 
       bytes_read !> 0 |
          term::put_str(tm, prev_r + 1, prev_c + 2, "(Empty file)", pal.muted, pal.bg, 0)
          --|
-      ?buf = bytes_read
 
       total_rows = (bytes_read + 15) / 16
       max_off = (total_rows - 1) * 16

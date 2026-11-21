@@ -4,11 +4,9 @@ edva = 1.4.7
 
 dependencies =
   term =
-    git = https://github.com/edva-lang/term.git
-    rev = master
+    path = ../term
   syntax =
-    git = https://github.com/edva-lang/syntax.git
-    rev = master
+    path = ../syntax
 
 targets =
   vade =

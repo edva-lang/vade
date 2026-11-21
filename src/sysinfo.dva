@@ -1,6 +1,7 @@
 // vade/src/sysinfo.dva — Cross-platform system metrics collector
 
 #use libc
+#use mem
 #use str
 #use sys
 #use net
@@ -44,10 +45,9 @@ read_file_head = path, max_bytes =>
    fd = libc::open(path, 0)
    fd [< 0] "" |
       buf = {max_bytes}
-      n = libc::read(fd, &buf, max_bytes)
+      n = mem::write_tail(buf, max_bytes, (dst, avail => libc::read(fd, dst, avail)))
       libc::close(fd)
       n [< 1] "" |
-         ?buf = n
          +buf
 
 // Find substring index in text, starting at start_pos (-1 if not found)

@@ -1,4 +1,5 @@
 #use libc
+#use mem
 #use str
 #use ascii
 #use fs
@@ -30,10 +31,9 @@
       fd = libc::open(path, 0)
       fd < 0 | --| <->
       buf = {512}
-      bytes_read = libc::read(fd, &buf, 512)
+      bytes_read = mem::write_tail(buf, 512, (dst, avail => libc::read(fd, dst, avail)))
       libc::close(fd)
       bytes_read !> 0 | --| <->
-      ?buf = bytes_read
       is_binary_buf(buf)
 
    // Formats a binary buffer as hex dump lines
@@ -86,11 +86,10 @@
       fd < 0 | --| lines
 
       buf = {16384}
-      bytes_read = libc::read(fd, &buf, 16384)
+      bytes_read = mem::write_tail(buf, 16384, (dst, avail => libc::read(fd, dst, avail)))
       libc::close(fd)
 
       bytes_read !> 0 | --| lines
-      ?buf = bytes_read
 
       // Check if binary
       is_binary = is_binary_buf(buf)
@@ -159,9 +158,9 @@
       cur = {256}
       total_items' = 0
       0.. @ step =>
-         n = fread(&buf, 1, 4096, fp)
+         mem::clear(buf)
+         n = mem::write_tail(buf, 4096, (dst, avail => fread(dst, 1, avail, fp)))
          n !> 0 | -->
-         ?buf = n
          n @ i =>
             c = buf(i)
             c == 10
