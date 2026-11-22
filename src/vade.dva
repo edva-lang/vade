@@ -450,15 +450,14 @@
    poll_dir_watch: State => <>
    poll_dir_watch = st =>
       dp = libc::opendir(st.path)
-      dp == 0
+      !<>(dp)
          |
             // Current directory was removed externally; walk up to nearest existing parent
             cur' = fs::parent_path(st.path)
             16 @
-               p_dp = libc::opendir(cur')
-               p_dp != 0
-                  |
-                     libc::closedir(p_dp)
+               libc::opendir(cur')
+                  | dir =>
+                     libc::closedir(dir)
                      -->
                   |
                      next_p = fs::parent_path(cur')
@@ -468,7 +467,7 @@
             st.status_msg = "Directory removed; moved to " + abbrev_path(st.path)
             <+>
          |
-            libc::closedir(dp)
+            dp | dir => libc::closedir(dir)
             fired = drain_watch_fd(st.watch_fd)
             cur_mtime = fs::path_mtime(st.path)
             mtime_changed = cur_mtime != st.dir_mtime

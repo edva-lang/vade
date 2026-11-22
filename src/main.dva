@@ -276,13 +276,12 @@ run = !=>
                                     [(str::starts_with(_, "cd "))]
                                        target = str::trim(cmd(3..))
                                        dest = vade::resolve_nav_path(st, target)
-                                       dp = libc::opendir(dest)
-                                       dp == 0
-                                          | st.status_msg = "Cannot open directory: " + target
-                                          |
+                                       libc::opendir(dest)
+                                          | dp =>
                                              libc::closedir(dp)
                                              vade::set_dir(st, dest)
-                                             st.status_msg = "cd: " + vade::abbrev_path(dest)
+                                             st.status_msg = "cd: ${vade::abbrev_path(dest)}"
+                                          | st.status_msg = "Cannot open directory: ${target}"
                                     [(str::starts_with(_, "mkdir "))]
                                        dname = str::trim(cmd(6..))
                                        full_p = fs::join_path(st.path, dname)
@@ -404,14 +403,14 @@ run = !=>
                                  target = str::trim(st.input_buf)
                                  st.prompt_mode = vade::PROMPT_NONE
                                  dest = vade::resolve_nav_path(st, target)
-                                 dp = libc::opendir(dest)
-                                 dp == 0
-                                    |
-                                       st.status_msg = "Cannot open directory: " + (target != "" | target | dest)
-                                    |
+                                 libc::opendir(dest)
+                                    | dp =>
                                        libc::closedir(dp)
                                        vade::set_dir(st, dest)
-                                       st.status_msg = "cd: " + vade::abbrev_path(dest)
+                                       st.status_msg = "cd: ${vade::abbrev_path(dest)}"
+                                    |
+                                       label = target != "" | target | dest
+                                       st.status_msg = "Cannot open directory: ${label}"
                                  vade::draw(t, st)
                         [KEY_CHAR]
                            ch_s = ev.ch < 128 | str::from_byte(ev.ch) | utf::encode_codepoint(ev.ch)
