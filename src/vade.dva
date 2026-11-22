@@ -342,7 +342,7 @@
    jump_history: State, Int => ()
    jump_history = st, slot =>
       slot [0..?st.history] |
-         target = st.history(slot)!!
+         target = st.history(slot).expect("missing history")
          set_dir(st, target)
          st.status_msg = "Jumped to " + str::from_int(slot + 1) + ": " + target
 
@@ -354,7 +354,7 @@
                mask = 1 .<. slot
                was_locked = (st.history_locks .&. mask) != 0
                st.history_locks = (was_locked | (st.history_locks - mask) | (st.history_locks + mask))
-               dir_name = abbrev_path(st.history(slot)!!)
+               dir_name = abbrev_path(st.history(slot).expect("missing history"))
                st.status_msg = (was_locked
                   | "Unlocked slot " + str::from_int(slot + 1) + ": " + dir_name
                   | "Locked slot " + str::from_int(slot + 1) + ": " + dir_name + " (pinned)")
@@ -387,7 +387,7 @@
    toggle_cart: State => ()
    toggle_cart = st =>
       ?st.entries == 0 | --|
-      ent = st.entries(st.selected)!!
+      ent = st.entries(st.selected).expect("missing entries")
       full_p = fs::join_path(st.path, ent.name)
       new_cart = CartItem{}
       was_in' = <->
@@ -416,7 +416,7 @@
 
    reload_dir: State => ()
    reload_dir = st =>
-      cur_name = ?st.entries > 0 | st.entries(st.selected)!!.name | ""
+      cur_name = ?st.entries > 0 | st.entries(st.selected).expect("missing entries").name | ""
       all_entries = fs::list_dir(st.path, st.show_hidden, st.sort_mode, st.sort_rev)
       st.dir_mtime = fs::path_mtime(st.path)
       drain_watch_fd(st.watch_fd)
@@ -436,7 +436,7 @@
       found_idx' = -1
       cur_name != "" |
          n @ i =>
-            st.entries(i)!!.name == cur_name |
+            st.entries(i).expect("missing entries").name == cur_name |
                found_idx' = i
                -->
       found_idx' !< 0
@@ -583,7 +583,7 @@
 
    execute_paste_item: State, Int, String, <> => ()
    execute_paste_item = st, idx, target_dst, overwrite =>
-      it = st.cart(idx)!!
+      it = st.cart(idx).expect("missing cart")
       overwrite && it.path != target_dst && (fs::exists(target_dst) || fs::is_symlink(target_dst)) |
          fs::is_dir(target_dst) && !it.is_dir |
             fs::remove_all(target_dst)
@@ -598,7 +598,7 @@
       start_i = st.conflict_idx + 1
       found_conflict' = <->
       start_i..n_cart @ i =>
-         it = st.cart(i)!!
+         it = st.cart(i).expect("missing cart")
          dst = fs::join_path(st.path, it.name)
          (fs::path_exists(dst) || fs::is_symlink(dst)) && !found_conflict'
             |
@@ -707,7 +707,7 @@
    insert_hovered_name: State => ()
    insert_hovered_name = st =>
       ?st.entries == 0 | --|
-      sel_ent = st.entries(st.selected)!!
+      sel_ent = st.entries(st.selected).expect("missing entries")
       arg = format_file_arg(sel_ent.name)
       cur = %clamp(st.input_cursor, 0, ?st.input_buf)
       sep = (cur > 0 && st.input_buf(cur - 1) != '\s) | " " | ""
@@ -848,7 +848,7 @@
       lay.has_right |
          tr_title = ?st.entries > 0
             |
-               ent = st.entries(st.selected)!!
+               ent = st.entries(st.selected).expect("missing entries")
                " " + ent.name + " (" + ent.fmt_size + ") "
             | ""
          ?tr_title > 0 |
@@ -877,7 +877,7 @@
          y = list_r + row_idx
          entry_idx < n_items
             |
-               ent = st.entries(entry_idx)!!
+               ent = st.entries(entry_idx).expect("missing entries")
                is_active = entry_idx == st.selected
                in_cart = is_in_cart(st, ent.name)
 
@@ -1056,7 +1056,7 @@
          term::put_str(tm, prev_r + 1, prev_c + 2, "No files in directory", pal.muted, pal.bg, 0)
          --|
 
-      sel_ent = st.entries(st.selected)!!
+      sel_ent = st.entries(st.selected).expect("missing entries")
       full_path = fs::join_path(st.path, sel_ent.name)
       is_archive = !sel_ent.is_dir && preview::is_archive_path(full_path)
       !sel_ent.is_dir && preview::is_binary_file(full_path) && !is_archive |
@@ -1084,7 +1084,7 @@
                num_str = str::from_int(line_idx + 1)
                term::put_str(tm, y, prev_c + 1, num_str, pal.muted, pal.bg, 0)
                term::put_str(tm, y, prev_c + 5, "│ ", pal.border, pal.bg, 0)
-               hl = hl_lines(line_idx)!!
+               hl = hl_lines(line_idx).expect("missing hl lines")
                cur_x' = prev_c + 7
                max_x = prev_c + prev_w
                hl.spans @ sp =>
@@ -1096,7 +1096,7 @@
                      term::put_str_clipped(tm, y, cur_x', sp.text, avail, sp.fg, pal.bg, attr)
                      cur_x' = cur_x' + sp_len
             |
-               line_str = lines(line_idx)!!
+               line_str = lines(line_idx).expect("missing lines")
                term::put_str_clipped(tm, y, prev_c + 2, line_str, prev_w - 4, pal.fg, pal.bg, 0)
 
    // Draw Bottom-Left (BL): Directory History & Selection Summary
@@ -1111,7 +1111,7 @@
       max_hist = %min(n_hist, %min(5, cart_h))
       max_hist @ i =>
          y = cart_r + i
-         dir = st.history(i)!!
+         dir = st.history(i).expect("missing history")
          is_cur = dir == st.path
          is_locked = (st.history_locks .&. (1 .<. i)) != 0
          shortcut = str::from_int(i + 1) + " "
@@ -1400,7 +1400,7 @@
       st.full_preview && grid_h > 2 && c > 10
          |
             term::draw_box(tm, 0, 0, grid_h, c, term::BORDER_ROUNDED, pal.border, pal.bg)
-            fp_title = ?st.entries > 0 | " " + st.entries(st.selected)!!.name + " (F3 to exit) " | " (F3 to exit) "
+            fp_title = ?st.entries > 0 | " " + st.entries(st.selected).expect("missing entries").name + " (F3 to exit) " | " (F3 to exit) "
             term::put_str_clipped(tm, 0, 2, fp_title, c - 4, pal.yellow, pal.surface, term::ATTR_BOLD)
             draw_preview(tm, st, 1, 1, grid_h - 2, c - 2)
          |
@@ -1450,7 +1450,7 @@
          [PROMPT_FILTER]
             draw_input_prompt(tm, prompt_y, c, " /", st.input_buf, st.input_cursor, pal.yellow, pal.fg, line_bg)
          [PROMPT_CONFLICT]
-            c_name = st.conflict_idx [0..?st.cart] | st.cart(st.conflict_idx)!!.name | ""
+            c_name = st.conflict_idx [0..?st.cart] | st.cart(st.conflict_idx).expect("missing cart").name | ""
             term::put_str(tm, prompt_y, 1, " Conflict: " + c_name + " exists. [O]verwrite [N]ewer [S]kip [A]uto-rename [C]ancel: ", pal.yellow, line_bg, term::ATTR_BOLD)
          |
             st.status_msg != ""

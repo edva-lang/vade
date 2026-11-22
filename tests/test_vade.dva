@@ -52,8 +52,8 @@ main = !=>
    fs::write_file(txt_p, "alpha\nbeta\ngamma\n")
    lines = preview::get_preview(txt_p, <->, 10)
    assert(?lines == 3, "text preview has 3 lines")
-   assert(lines(0)!! == "alpha", "text preview line 0")
-   assert(lines(2)!! == "gamma", "text preview line 2")
+   assert(lines(0).expect("missing lines") == "alpha", "text preview line 0")
+   assert(lines(2).expect("missing lines") == "gamma", "text preview line 2")
 
    dir_lines = preview::get_preview(tmp_base, <+>, 10)
    assert(?dir_lines !< 1, "dir preview has >= 1 line")
@@ -107,14 +107,14 @@ main = !=>
    // History ring & slot locking
    vade::set_dir(st, d2)
    assert(?st.history == 1, "history recorded d1")
-   assert(st.history(0)!! == fs::resolve_path(d1), "history slot 0 is d1")
+   assert(st.history(0).expect("missing history") == fs::resolve_path(d1), "history slot 0 is d1")
    vade::toggle_history_lock(st, 0)
    assert((st.history_locks .&. 1) != 0, "slot 0 locked")
    vade::set_dir(st, d3)
    // Going up to parent directory (`root`) positions selector on `dir3` (index 2), not index 0 (`dir1`)
    vade::set_dir(st, fs::parent_path(st.path))
    assert(st.path == fs::resolve_path(root), "navigated up to parent root")
-   assert(st.entries(st.selected)!!.name == "dir3", "updir positions selector bar on dir3")
+   assert(st.entries(st.selected).expect("missing entries").name == "dir3", "updir positions selector bar on dir3")
    assert(st.selected == 2, "updir selected index is 2 (dir3)")
 
    vade::jump_history(st, 0)
@@ -190,7 +190,7 @@ main = !=>
    // External file removal detected without manual reload_dir
    fs::remove_all(fs::join(watch_dir, "init.txt"))
    assert(vade::poll_dir_watch(st_w), "poll_dir_watch detects removed file")
-   assert(?st_w.entries == 1 && st_w.entries(0)!!.name == "added.txt", "watch_dir automatically updated after removal")
+   assert(?st_w.entries == 1 && st_w.entries(0).expect("missing entries").name == "added.txt", "watch_dir automatically updated after removal")
 
    // System monitor snapshot populated and refreshable
    vade::refresh_sys_monitor(st_w)

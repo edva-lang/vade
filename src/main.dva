@@ -34,7 +34,7 @@ run = !=>
    p = cli::parse(opts, "Terminal file manager in Edva", "1.0.0")
    cwd_file = cli::str(p, "cwd-file")
    picker_file = cli::str(p, "picker-file")
-   start_dir = ?p.args > 0 | p.args(0)!! | "."
+   start_dir = ?p.args > 0 | p.args(0).expect("missing args") | "."
 
    t = init!
    enable_raw(t)
@@ -107,7 +107,7 @@ run = !=>
                                           | st.status_msg = "Failed to delete " + str::from_int(err_cnt) + " item(s)."
                                     |
                                        ?st.entries > 0 |
-                                          del_ent = st.entries(st.selected)!!
+                                          del_ent = st.entries(st.selected).expect("missing entries")
                                           del_path = fs::join_path(st.path, del_ent.name)
                                           ok = fs::remove_all(del_path)
                                           ok
@@ -152,7 +152,7 @@ run = !=>
                         [KEY_ENTER]
                            new_name = str::trim(st.input_buf)
                            new_name != "" && ?st.entries > 0 |
-                              old_ent = st.entries(st.selected)!!
+                              old_ent = st.entries(st.selected).expect("missing entries")
                               old_p = fs::join_path(st.path, old_ent.name)
                               new_p = fs::join_path(st.path, new_name)
                               ok = fs::rename_path(old_p, new_p)
@@ -490,7 +490,7 @@ run = !=>
                                  vade::draw(t, st)
                               ['2]
                                  ?st.entries > 0 |
-                                    sel_ent = st.entries(st.selected)!!
+                                    sel_ent = st.entries(st.selected).expect("missing entries")
                                     vade::set_prompt(st, vade::PROMPT_RENAME, sel_ent.name)
                                     vade::draw(t, st)
                               ['3]
@@ -498,7 +498,7 @@ run = !=>
                                  vade::draw(t, st)
                               ['4]
                                  ?st.entries > 0 |
-                                    sel_ent = st.entries(st.selected)!!
+                                    sel_ent = st.entries(st.selected).expect("missing entries")
                                     !sel_ent.is_dir |
                                        full_p = fs::join_path(st.path, sel_ent.name)
                                        edit_file(t, st, full_p)
@@ -652,7 +652,7 @@ run = !=>
 
                [KEY_F2]
                   ?st.entries > 0 |
-                     sel_ent = st.entries(st.selected)!!
+                     sel_ent = st.entries(st.selected).expect("missing entries")
                      vade::set_prompt(st, vade::PROMPT_RENAME, sel_ent.name)
                      vade::draw(t, st)
 
@@ -662,7 +662,7 @@ run = !=>
 
                [KEY_F4]
                   ?st.entries > 0 |
-                     sel_ent = st.entries(st.selected)!!
+                     sel_ent = st.entries(st.selected).expect("missing entries")
                      !sel_ent.is_dir |
                         full_p = fs::join_path(st.path, sel_ent.name)
                         edit_file(t, st, full_p)
@@ -752,7 +752,7 @@ run = !=>
                [KEY_ENTER, KEY_RIGHT]
                   n = ?st.entries
                   n > 0 |
-                     ent = st.entries(st.selected)!!
+                     ent = st.entries(st.selected).expect("missing entries")
                      ent.is_dir
                         |
                            vade::set_dir(st, fs::join_path(st.path, ent.name))
@@ -833,7 +833,7 @@ run = !=>
                         clicked_idx < ?st.entries |
                            clicked_idx == st.selected
                               |
-                                 ent = st.entries(clicked_idx)!!
+                                 ent = st.entries(clicked_idx).expect("missing entries")
                                  ent.is_dir |
                                     vade::set_dir(st, fs::join_path(st.path, ent.name))
                               |

@@ -120,7 +120,7 @@
       total = ?entries
       shown = %min(total, max_lines)
       shown @ i =>
-         ent = entries(i)!!
+         ent = entries(i).expect("missing entries")
          prefix = i == (total - 1) | "  └── " | "  ├── "
          name_str = ent.is_dir | ent.name + "/" | ent.name
          lines += prefix + name_str + " (" + ent.fmt_size + ")"
