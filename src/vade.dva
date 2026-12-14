@@ -205,7 +205,14 @@
       watch_fd: Int,
       watch_wd: Int,
       dir_mtime: Int,
-      sys_mon: SysMonitor
+      sys_mon: SysMonitor,
+      frame_arena: mem::Arena,
+      sys_arena_a: mem::Arena,
+      sys_arena_b: mem::Arena,
+      sys_arena_flip: <>,
+      dir_arena_a: mem::Arena,
+      dir_arena_b: mem::Arena,
+      dir_arena_flip: <>
    )
 
    new_state: String => State
@@ -249,7 +256,14 @@
          wfd,
          wwd,
          dmtime,
-         smon
+         smon,
+         mem::arena(262144),
+         mem::arena(65536),
+         mem::arena(65536),
+         <->,
+         mem::arena(131072),
+         mem::arena(131072),
+         <->
       )
 
    apply_theme: State, <> => ()
@@ -397,7 +411,7 @@
             | new_cart += item
 
       !was_in' |
-         new_cart += CartItem(ent.name, full_p, ent.is_dir, ent.size, ent.fmt_size)
+         new_cart += CartItem(clone_str(ent.name), full_p, ent.is_dir, ent.size, clone_str(ent.fmt_size))
 
       st.cart = new_cart
       st.status_msg = ""
@@ -414,9 +428,19 @@
    match_substring_ci = haystack, needle =>
       str::contains(str::lower(haystack), str::lower(needle))
 
+   clone_str: String => String
+   clone_str = s =>
+      ?s == 0 | --| ""
+      b = {?s}
+      b += s
+      +b
+
    reload_dir: State => ()
    reload_dir = st =>
       cur_name = ?st.entries > 0 | st.entries(st.selected).expect("missing entries").name | ""
+      next_dir_ar = st.dir_arena_flip | st.dir_arena_a | st.dir_arena_b
+      mem::reset(next_dir_ar)
+      prev_ar = mem::set_current(next_dir_ar.raw)
       all_entries = fs::list_dir(st.path, st.show_hidden, st.sort_mode, st.sort_rev)
       st.dir_mtime = fs::path_mtime(st.path)
       drain_watch_fd(st.watch_fd)
@@ -427,11 +451,13 @@
             st.entries = filtered
          |
             st.entries = all_entries
+      mem::set_current(prev_ar)
 
       n = ?st.entries
       n == 0 |
          st.selected = 0
          st.scroll = 0
+         st.dir_arena_flip = !st.dir_arena_flip
          --|
       found_idx' = -1
       cur_name != "" |
@@ -444,14 +470,28 @@
          | st.selected = %clamp(st.selected, 0, n - 1)
       st.scroll = %clamp(st.scroll, 0, %max(0, n - 1))
       st.selected < st.scroll | st.scroll = st.selected
+      st.dir_arena_flip = !st.dir_arena_flip
 
    // Poll inotify / stat fallback for near-realtime current directory updates.
    // Returns <+> when directory contents changed and a redraw is needed.
    poll_dir_watch: State => <>
    poll_dir_watch = st =>
+      // Run the frequent 100ms probe in the scratch arena (no closure env allocation)
+      // so steady-state polling leaks 0 bytes.
+      mem::reset(st.frame_arena)
+      prev_ar = mem::set_current(st.frame_arena.raw)
       dp = libc::opendir(st.path)
-      !<>(dp)
+      probe = !<>(dp)
+         | 2
          |
+            dp | dir => libc::closedir(dir)
+            fired = drain_watch_fd(st.watch_fd)
+            cur_mtime = fs::path_mtime(st.path)
+            fired || (cur_mtime != st.dir_mtime) | 1 | 0
+      mem::set_current(prev_ar)
+      mem::reset(st.frame_arena)
+      probe
+         [2]
             // Current directory was removed externally; walk up to nearest existing parent
             cur' = fs::parent_path(st.path)
             16 @
@@ -464,24 +504,22 @@
                      next_p == cur' | -->
                      cur' = next_p
             set_dir(st, cur')
-            st.status_msg = "Directory removed; moved to " + abbrev_path(st.path)
+            st.status_msg = "Directory removed; moved to ${abbrev_path(st.path)}"
             <+>
-         |
-            dp | dir => libc::closedir(dir)
-            fired = drain_watch_fd(st.watch_fd)
-            cur_mtime = fs::path_mtime(st.path)
-            mtime_changed = cur_mtime != st.dir_mtime
-            fired || mtime_changed
-               |
-                  reload_dir(st)
-                  <+>
-               | <->
+         [1]
+            reload_dir(st)
+            <+>
+         | <->
 
    // Refresh dynamic system monitor telemetry; returns <+> if any displayed value changed.
    refresh_sys_monitor: State => <>
    refresh_sys_monitor = st =>
       prev = st.sys_mon
+      next_ar = st.sys_arena_flip | st.sys_arena_a | st.sys_arena_b
+      mem::reset(next_ar)
+      prev_ar = mem::set_current(next_ar.raw)
       next = build_sys_monitor(st.path, prev.host_str, prev.os_str, prev.cpu_str)
+      mem::set_current(prev_ar)
       changed = (next.disk_pct != prev.disk_pct ||
          next.disk_free_gb != prev.disk_free_gb ||
          next.mem_pct != prev.mem_pct ||
@@ -492,6 +530,7 @@
          next.net_str != prev.net_str ||
          next.uptime_str != prev.uptime_str)
       st.sys_mon = next
+      st.sys_arena_flip = !st.sys_arena_flip
       changed
 
    close_watcher: State => ()
@@ -500,6 +539,11 @@
       st.watch_fd !< 0 | libc::close(st.watch_fd)
       st.watch_fd = -1
       st.watch_wd = -1
+      mem::destroy(st.frame_arena)
+      mem::destroy(st.sys_arena_a)
+      mem::destroy(st.sys_arena_b)
+      mem::destroy(st.dir_arena_a)
+      mem::destroy(st.dir_arena_b)
 
    set_sort_mode: State, Int => ()
    set_sort_mode = st, mode =>
@@ -527,7 +571,7 @@
       st.entries @ ent =>
          full_p = fs::join_path(st.path, ent.name)
          !is_in_cart(st, ent.name) |
-            st.cart += CartItem(ent.name, full_p, ent.is_dir, ent.size, ent.fmt_size)
+            st.cart += CartItem(clone_str(ent.name), full_p, ent.is_dir, ent.size, clone_str(ent.fmt_size))
       st.status_msg = "Selected all " + str::from_int(?st.entries) + " item(s)"
 
    clear_selection: State => ()
@@ -548,7 +592,7 @@
       st.entries @ ent =>
          !is_in_cart(st, ent.name) |
             full_p = fs::join_path(st.path, ent.name)
-            new_cart += CartItem(ent.name, full_p, ent.is_dir, ent.size, ent.fmt_size)
+            new_cart += CartItem(clone_str(ent.name), full_p, ent.is_dir, ent.size, clone_str(ent.fmt_size))
       st.cart = new_cart
       st.status_msg = "Inverted selection"
 
@@ -717,7 +761,7 @@
    set_prompt: State, Int, String => ()
    set_prompt = st, mode, init_text =>
       st.prompt_mode = mode
-      st.input_buf = init_text
+      st.input_buf = clone_str(init_text)
       st.input_cursor = ?init_text
 
    prompt_insert_char: State, String => ()
@@ -1384,9 +1428,18 @@
          |
             term::put_str(tm, y, cur_col', " ", fg, bg, term::ATTR_REVERSE)
 
-   // Main layout and draw function
+   // Main layout and draw function (executes inside st.frame_arena so per-frame
+   // strings/previews are reclaimed immediately after rendering).
    draw: term::Term, State => ()
    draw = tm, st =>
+      mem::reset(st.frame_arena)
+      prev_ar = mem::set_current(st.frame_arena.raw)
+      draw_body(tm, st)
+      mem::set_current(prev_ar)
+      mem::reset(st.frame_arena)
+
+   draw_body: term::Term, State => ()
+   draw_body = tm, st =>
       term::clear(tm)
       r = tm.rows
       c = tm.cols

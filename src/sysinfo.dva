@@ -7,7 +7,7 @@
 #use net
 
 #foreign("c")
-   clock_gettime: (clk_id: Int, tp: Addr) => Int
+   clock_gettime: (clk_id: i32, tp: Addr) => i32
    gethostname: (name: Addr, len: Int) => Int
    getloadavg: (loadavg: Addr, nelem: Int) => Int
    uname: (buf: Addr) => Int
@@ -219,16 +219,16 @@ get_uname_info = !=>
 now_ms: () => Int
 now_ms = !=>
    ts = Timespec(0i64, 0i64)
-   clk_id = #os ["darwin"] 6 | 1
-   rc = clock_gettime(clk_id, &ts)
+   clk_id = #os ["darwin"] i32(6) | i32(1)
+   rc = Int(clock_gettime(clk_id, &ts))
    rc [0] (Int(ts.sec) * 1000 + Int(ts.nsec) / 1000000) | 0
 
 // Query uptime portably via POSIX clock_gettime (CLOCK_BOOTTIME / CLOCK_MONOTONIC)
 get_uptime_str: () => String
 get_uptime_str = !=>
    ts = Timespec(0i64, 0i64)
-   rc = clock_gettime(7, &ts)
-   uptime_secs = rc [0] Int(ts.sec) | (clock_gettime(1, &ts) == 0 | Int(ts.sec) | 0)
+   rc = Int(clock_gettime(i32(7), &ts))
+   uptime_secs = rc [0] Int(ts.sec) | (Int(clock_gettime(i32(1), &ts)) == 0 | Int(ts.sec) | 0)
    days = uptime_secs / 86400
    hours = (uptime_secs % 86400) / 3600
    mins = (uptime_secs % 3600) / 60

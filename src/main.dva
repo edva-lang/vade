@@ -4,6 +4,7 @@
 #use const
 #use io
 #use libc
+#use mem
 #use str
 #use utf
 #use cli
@@ -47,9 +48,13 @@ run = !=>
 
    last_dir_watch' = sysinfo::now_ms!
    last_sys_watch' = last_dir_watch'
+   ev_arena = mem::arena(4096)
 
    0.. @
+      mem::reset(ev_arena)
+      prev_ev_ar = mem::set_current(ev_arena.raw)
       ev = poll_event(t, 50)
+      mem::set_current(prev_ev_ar)
       now = sysinfo::now_ms!
       bg_dirty' = <->
       (now - last_dir_watch') !< 100 |
@@ -60,8 +65,11 @@ run = !=>
          vade::refresh_sys_monitor(st) | bg_dirty' = <+>
       bg_dirty' && (ev.kind [EV_NONE]) |
          vade::draw(t, st)
+      ev.kind [EV_NONE] | --^
 
+      prev_lay_ar = mem::set_current(ev_arena.raw)
       lay = vade::compute_layout(t.rows, t.cols)
+      mem::set_current(prev_lay_ar)
       (_, _, _, _, split_r, split_c, visible_h, _, _, _) = lay
 
       ev.kind
@@ -847,6 +855,7 @@ run = !=>
                            vade::draw(t, st)
 
          [EV_RESIZE]
+            force_redraw(t)
             vade::draw(t, st)
 
          [EV_THEME]
